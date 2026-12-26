@@ -1,29 +1,42 @@
+
 import java.util.Properties
 import java.io.FileInputStream
+import com.android.build.api.dsl.ApplicationExtension
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("dev.flutter.flutter-gradle-plugin")
-    id("com.google.gms.google-services") // Firebase
+    id("com.google.gms.google-services")
 }
 
-android {
-    namespace = "com.qdocs.smartschool2026"
-    compileSdk = flutter.compileSdkVersion
-    ndkVersion = flutter.ndkVersion
+// Load keystore properties
+val keystorePropertiesFile =
+    rootProject.projectDir.parentFile.resolve("android/key.properties")
 
-    // Load keystore properties
-    val keystorePropertiesFile = rootProject.projectDir.parentFile.resolve("android/key.properties")
-    val keystoreProperties = Properties()
-    if (keystorePropertiesFile.exists()) {
-        keystoreProperties.load(FileInputStream(keystorePropertiesFile))
+val keystoreProperties = Properties()
+
+if (keystorePropertiesFile.exists()) {
+    FileInputStream(keystorePropertiesFile).use {
+        keystoreProperties.load(it)
     }
+}
+
+// Configure Android using the AGP public DSL
+extensions.configure<ApplicationExtension> {
+
+    namespace = "com.qdocs.smartschool2026"
+
+    compileSdk = 36
+    ndkVersion = flutter.ndkVersion
 
     defaultConfig {
         applicationId = "com.qdocs.smartschool2026"
+
         minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
+
         versionCode = flutter.versionCode
         versionName = flutter.versionName
     }
@@ -32,7 +45,11 @@ android {
         create("release") {
             keyAlias = keystoreProperties["keyAlias"] as String?
             keyPassword = keystoreProperties["keyPassword"] as String?
-            storeFile = keystoreProperties["storeFile"]?.let { file(it) }
+
+            storeFile = keystoreProperties["storeFile"]?.let {
+                file(it)
+            }
+
             storePassword = keystoreProperties["storePassword"] as String?
         }
     }
@@ -40,11 +57,8 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
-        isCoreLibraryDesugaringEnabled = true
-    }
 
-    kotlinOptions {
-        jvmTarget = "17"
+        isCoreLibraryDesugaringEnabled = true
     }
 
     buildTypes {
@@ -54,16 +68,28 @@ android {
         }
 
         getByName("release") {
-            // Apply signing configuration if it exists
+
             if (keystoreProperties["storeFile"] != null) {
                 signingConfig = signingConfigs.getByName("release")
             } else {
                 signingConfig = signingConfigs.getByName("debug")
             }
+
             isMinifyEnabled = true
             isShrinkResources = true
-            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
         }
+    }
+}
+
+// Kotlin compiler configuration
+kotlin {
+    compilerOptions {
+        jvmTarget.set(JvmTarget.JVM_17)
     }
 }
 
@@ -72,7 +98,8 @@ flutter {
 }
 
 dependencies {
-    // Firebase BOM (version manager)
+
+    // Firebase BOM
     implementation(platform("com.google.firebase:firebase-bom:33.1.2"))
 
     // Firebase modules
@@ -82,25 +109,46 @@ dependencies {
     implementation("com.google.firebase:firebase-firestore")
     implementation("com.google.firebase:firebase-database")
     implementation("com.google.firebase:firebase-storage")
+
+    // Java desugaring
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.0.3")
 }
 
+// Copy release APK to root build directory
 gradle.projectsEvaluated {
+
     tasks.named("assembleRelease") {
+
         doLast {
-            val outputDir = layout.buildDirectory.dir("outputs/flutter-apk").get().asFile
+
+            val outputDir =
+                layout.buildDirectory.dir("outputs/flutter-apk").get().asFile
+
             if (!outputDir.exists()) {
                 logger.warn("Output directory not found at ${outputDir.path}")
                 return@doLast
             }
 
-            val flutterRootBuildDir = rootProject.projectDir.parentFile.resolve("build")
-            val targetDir = flutterRootBuildDir.resolve("app/outputs/flutter-apk")
+            val flutterRootBuildDir =
+                rootProject.projectDir.parentFile.resolve("build")
+
+            val targetDir =
+                flutterRootBuildDir.resolve("app/outputs/flutter-apk")
+
             targetDir.mkdirs()
 
-            outputDir.listFiles { file -> file.extension == "apk" }?.forEach { apkFile ->
-                logger.lifecycle("Copying ${apkFile.name} to ${targetDir.path}")
-                apkFile.copyTo(targetDir.resolve(apkFile.name), overwrite = true)
+            outputDir.listFiles { file ->
+                file.extension == "apk"
+            }?.forEach { apkFile ->
+
+                logger.lifecycle(
+                    "Copying ${apkFile.name} to ${targetDir.path}"
+                )
+
+                apkFile.copyTo(
+                    targetDir.resolve(apkFile.name),
+                    overwrite = true
+                )
             }
         }
     }
