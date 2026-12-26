@@ -2,8 +2,12 @@
 // Root-level Gradle configuration for Flutter + Firebase
 
 buildscript {
+    repositories {
+        google()
+        mavenCentral()
+    }
+
     dependencies {
-        // Google Services plugin
         classpath("com.google.gms:google-services:4.4.0")
     }
 }
@@ -16,7 +20,6 @@ allprojects {
 }
 
 subprojects {
-    // Required by Flutter for correct module evaluation
     project.evaluationDependsOn(":app")
 }
 
